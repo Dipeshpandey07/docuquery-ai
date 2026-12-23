@@ -1,4 +1,8 @@
+<img src="docs/banner.svg" width="100%" alt="DocuQuery. Ask your documents, see the exact page.">
+
 # DocuQuery AI
+
+**[Try the live demo](https://dipesh-docuquery.onrender.com/)** (the first load can take about a minute)
 
 Upload several documents, ask a question, and get a streamed answer that cites the file and page it came from.
 
