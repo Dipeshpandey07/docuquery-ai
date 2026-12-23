@@ -4,6 +4,7 @@ import pytest
 
 from app import llm, main
 from app.chunking import Chunk, split_document
+from app.limits import RateLimiter
 from app.store import DocumentStore
 
 WORDS = ["refund", "shipping", "warranty"]
@@ -83,3 +84,13 @@ def test_old_sessions_are_dropped(monkeypatch):
     for name in ["a", "b", "c"]:
         main.get_store(name)
     assert list(main.sessions) == ["b", "c"]
+
+
+def test_rate_limit_resets_after_a_minute_but_keeps_the_daily_cap():
+    now = [0.0]
+    limiter = RateLimiter(per_minute=2, per_day=3, clock=lambda: now[0])
+    assert [limiter.allow() for _ in range(3)] == [True, True, False]
+    now[0] = 61
+    assert [limiter.allow() for _ in range(2)] == [True, False]
+    now[0] = 90_000
+    assert limiter.allow()

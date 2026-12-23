@@ -3,21 +3,27 @@ import logging
 import os
 from collections import OrderedDict
 from collections.abc import Iterator
+from pathlib import Path
 
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import llm
 from .chunking import split_document
+from .limits import RateLimiter
 from .store import DocumentStore
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
-MAX_CHUNKS = 2000
-MAX_SESSIONS = 50
+# These keep memory use within a small free server.
+MAX_CHUNKS = 400
+MAX_SESSIONS = 15
+STATIC_DIR = Path(__file__).parent.parent / "static"
 
 log = logging.getLogger("docuquery")
+limiter = RateLimiter(per_minute=10, per_day=200)
 app = FastAPI(title="DocuQuery AI")
 app.add_middleware(
     CORSMiddleware,
@@ -28,6 +34,11 @@ app.add_middleware(
 
 # Each browser gets its own store. The oldest is dropped when the limit is reached.
 sessions: OrderedDict[str, DocumentStore] = OrderedDict()
+
+
+def check_limit() -> None:
+    if not limiter.allow():
+        raise HTTPException(429, "The demo is busy. Wait a minute and try again.")
 
 
 def get_store(session_id: str) -> DocumentStore:
@@ -64,6 +75,7 @@ def upload(file: UploadFile = File(...), x_session_id: str = Header(min_length=1
         raise HTTPException(400, "This file could not be read.") from error
     if len(store.chunks) + len(chunks) > MAX_CHUNKS:
         raise HTTPException(413, "This session has too much text. Clear it and try fewer files.")
+    check_limit()
     try:
         store.add(chunks, llm.embed)
     except Exception as error:
@@ -104,4 +116,10 @@ def ask(body: Question, x_session_id: str = Header(min_length=16, max_length=64)
     store = sessions.get(x_session_id)
     if store is None or not store.chunks:
         raise HTTPException(400, "Upload a document first.")
+    check_limit()
     return StreamingResponse(answer_events(body.question, store), media_type="application/x-ndjson")
+
+
+# In the Docker image, the built website is served from the same address as the API.
+if STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True))

@@ -34,9 +34,15 @@ npm run dev
 
 Open http://localhost:3000. Run the backend tests with `python -m pytest` inside `backend`.
 
+## Deploy
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Dipeshpandey07/docuquery-ai)
+
+The Docker image holds the website and the API, so it runs as one service. Render asks for your Gemini API key. Free services sleep when idle, so the first visit can take about a minute.
+
 ## Limits
 
 - Documents are kept in memory and disappear when the server restarts.
 - Scanned PDFs need OCR first.
-- There is no login or rate limit, so set a quota on the API key before sharing it publicly.
+- All visitors share a limit of 10 AI requests a minute and 200 a day. There is no login.
 - Text you upload is sent to the Gemini API.
